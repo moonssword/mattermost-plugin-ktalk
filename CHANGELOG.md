@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-15
+
+### Added
+
+- An API for other plugins on the same server. A plugin names a Talk room and learns whether a meeting is on, who is in it and who attended, on request or with a notification after every change. The room need not belong to a meeting started from Mattermost, and watching it changes nothing in Talk or Mattermost. The new *Plugins with API access* setting lists the plugins allowed to use it; it is empty by default, which keeps the API off. See *API for other plugins* in the README.
+
 ## [0.8.0] - 2026-11-17
 
 ### Added
@@ -197,7 +203,8 @@ First public release.
 
 - Meetings, calls, scheduling, recordings and summaries, the sidebar, presence and administrator settings.
 
-[Unreleased]: https://github.com/moonssword/mattermost-plugin-ktalk/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/moonssword/mattermost-plugin-ktalk/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/moonssword/mattermost-plugin-ktalk/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/moonssword/mattermost-plugin-ktalk/compare/v0.7.3...v0.8.0
 [0.7.3]: https://github.com/moonssword/mattermost-plugin-ktalk/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/moonssword/mattermost-plugin-ktalk/compare/v0.7.1...v0.7.2
