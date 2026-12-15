@@ -145,6 +145,90 @@ The *Default style* setting picks the look of cards and the sidebar; users can c
 
 The plugins do not interfere: Calls keeps its `/call` command, posts and calls. With both installed, Mattermost merges the two call buttons in the channel header into one menu. Mattermost labels that menu "Call" in every language; the label comes from Mattermost itself and cannot be translated by plugins.
 
+## API for other plugins
+
+Other plugins on the same Mattermost server can ask whether a meeting is on in a Talk room and who is in it, and be notified of changes. Any room of the space will do, not only those of meetings started from Mattermost. Reading and watching a room changes nothing: no room is created, nothing is posted, no statuses are set.
+
+**Access.** List the plugin IDs in **System Console → Plugins → Контур.Толк → Плагины с доступом к API** (*Plugins with API access*), separated by commas. The API is off while the list is empty. Requests go through `PluginHTTP`; Mattermost itself names the calling plugin in the `Mattermost-Plugin-ID` header and removes that header from outside requests. A listed plugin can read the state of any room in the space, so it is up to that plugin whom it shows names to.
+
+| Request | What it does |
+|---|---|
+| `GET /konturtalk/plugin-api/v1/rooms/{room}` | Returns the room state |
+| `PUT /konturtalk/plugin-api/v1/watches/{room}` | Starts or renews a watch and returns the room state |
+| `DELETE /konturtalk/plugin-api/v1/watches/{room}` | Stops the watch; `204` even if there was none |
+
+`{room}` is the room name from the link, 3 to 64 lowercase Latin letters and digits.
+
+### Room state
+
+```json
+{
+  "room": "teamsync",
+  "url": "https://company.ktalk.ru/teamsync",
+  "exists": true,
+  "status": "live",
+  "started_at": "2026-12-15T09:12:00Z",
+  "ended_at": null,
+  "users_online": 3,
+  "online": [
+    {"name": "Anna Smirnova", "user_id": "<Mattermost id>", "username": "anna"},
+    {"name": "Pavel Orlov", "user_id": "", "username": ""}
+  ],
+  "attended": [
+    {"name": "Anna Smirnova", "user_id": "<Mattermost id>", "username": "anna"}
+  ],
+  "updated_at": "2026-12-15T09:20:31Z"
+}
+```
+
+- `status`: `idle` is a room without a meeting, `live` a meeting in progress, `ended` a finished one. The next person to join makes it `live` again with a new `started_at`.
+- `started_at`: when the conference began, if Talk's history tells, otherwise when the plugin first saw people in the room. `null` for a room that is live but not watched, if the start is unknown.
+- `exists`: `false` if Talk has no such room. The other fields are then empty, unless the plugin had seen a meeting there: it is kept, as `ended`.
+- `online`: up to 50 people in the room now. `users_online` counts everybody, guests without an account included; guests are never listed.
+- `attended`: everybody seen during the current or latest meeting while the room was watched. Some minutes after the end the list is replaced with the participants Talk recorded, which needs the `reporting` scope.
+- `user_id` and `username` are filled in only for an address that matches a Mattermost account by the same rules as elsewhere in the plugin. Addresses are never returned.
+
+Errors come as `{"error": "..."}`: `400` for a bad room name or request, `403` without access, `409` when the space address or key is not configured, `429` over 500 watched rooms per plugin, `502` when Talk does not answer.
+
+### Watching
+
+```json
+{"callback": "/talk/room", "until": "2026-12-22T00:00:00Z"}
+```
+
+- `callback` is a path in the calling plugin. Every change of the status, the people in the room or those who attended is sent there as a `POST` with the full room state.
+- `until` is when to stop, 30 days ahead at most; 7 days if left out. Repeating the `PUT` renews the watch and replaces the callback. A watch ends without a notification.
+- Several plugins can watch one room, each with its own callback and time.
+- Notifications about one room go out at most once in 5 seconds; changes made meanwhile are merged. A failed delivery is not repeated: the next change brings the full state.
+- Rooms with a meeting are read every 30 seconds, others every 5 minutes, so without [webhooks](#status-updates) the start of a meeting may be noticed up to 5 minutes late. With webhooks a change arrives within a few seconds.
+- A meeting ends when the room is empty in two readings in a row, as on meeting cards.
+
+### Example
+
+```go
+func (p *Plugin) watchRoom(room string) (*http.Response, error) {
+	body := strings.NewReader(`{"callback": "/talk/room"}`)
+	req, err := http.NewRequest(http.MethodPut, "/konturtalk/plugin-api/v1/watches/"+room, body)
+	if err != nil {
+		return nil, err
+	}
+	resp := p.API.PluginHTTP(req)
+	if resp == nil {
+		return nil, errors.New("Kontur Talk plugin is not available")
+	}
+	return resp, nil // 200 with the room state; close the body
+}
+
+// Notifications come from Mattermost with the sender's plugin ID.
+func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/talk/room" && r.Header.Get("Mattermost-Plugin-ID") == "konturtalk" {
+		// The body is the room state.
+		return
+	}
+	http.NotFound(w, r)
+}
+```
+
 ## Known limitations
 
 - Recording can start only while a registered Talk user is in the room; this is how the Talk API works.

@@ -133,6 +133,7 @@ func (p *Plugin) syncRoom(client *talk.Client, m *Meeting, now time.Time) {
 		return
 	}
 	p.updatePresence(m.ID, before, updated.Present)
+	p.observeMeeting(updated, room, now)
 	if stopped, _ := diffPresence(callingUsers(updated.Callees), ringingBefore); len(stopped) > 0 {
 		// Ringing timed out or the call was answered: silence the clients.
 		p.dismissIncoming(m.ID, stopped...)
@@ -161,6 +162,7 @@ func (p *Plugin) markEnded(id string, now time.Time) {
 	})
 	if err == nil && changed {
 		p.updatePresence(id, before, nil)
+		p.observeMeeting(updated, nil, now)
 		p.refreshCard(updated)
 	}
 }

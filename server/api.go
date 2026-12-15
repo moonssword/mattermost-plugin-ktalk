@@ -30,11 +30,13 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 
 func (p *Plugin) initRouter() http.Handler {
 	mux := http.NewServeMux()
-	// The webhook authenticates itself with its secret; everything else
-	// requires a logged-in Mattermost user.
+	// The webhook authenticates itself with its secret; everything else but
+	// the API for plugins requires a logged-in Mattermost user.
 	mux.HandleFunc("POST /webhook", p.handleWebhook)
 	// The status emoji picture, which the webapp registers as a custom emoji.
 	mux.HandleFunc("GET /status-emoji.png", p.serveStatusEmoji)
+	// Other plugins are let in by the list in the settings.
+	p.routePluginAPI(mux)
 
 	// Test mode closes everything below to users outside it. Clients read
 	// the config to learn that, and administrators need the console to change it.

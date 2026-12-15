@@ -51,8 +51,10 @@ type configuration struct {
 	TestMode             bool
 	TestModeUsers        string
 	TestModeAdmins       bool
+	PluginAPIClients     string
 
-	testers map[string]bool
+	testers    map[string]bool
+	apiClients map[string]bool
 }
 
 // spaceURL returns the normalized space address, "" when not configured.
@@ -128,6 +130,7 @@ func (c *configuration) applyDefaults() {
 		c.CardStyle = styleCurrent
 	}
 	c.testers = parseUsernames(c.TestModeUsers)
+	c.apiClients = parsePluginIDs(c.PluginAPIClients)
 	c.RoomPrefix = sanitizeRoomPart(c.RoomPrefix)
 	if c.ReminderMinutes <= 0 {
 		c.ReminderMinutes = 10
@@ -149,6 +152,19 @@ func parseUsernames(raw string) map[string]bool {
 	}
 	return users
 }
+
+// parsePluginIDs reads a list separated like the one of usernames. Plugin ids
+// are case-sensitive.
+func parsePluginIDs(raw string) map[string]bool {
+	ids := map[string]bool{}
+	for _, id := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ';' || unicode.IsSpace(r) }) {
+		ids[id] = true
+	}
+	return ids
+}
+
+// allowsPlugin reports that an administrator has let a plugin use the API.
+func (c *configuration) allowsPlugin(id string) bool { return c.apiClients[id] }
 
 // allowsUser applies test mode: while it is on, only the listed testers use
 // the plugin. System administrators join them only when the settings say so,

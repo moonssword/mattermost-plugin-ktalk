@@ -95,6 +95,7 @@ func (p *Plugin) handleWebhook(w http.ResponseWriter, r *http.Request) {
 // real state, so duplicates, reordering and reconnect noise do no harm.
 func (p *Plugin) dispatchEvent(event webhookEvent) {
 	p.touchWebhook()
+	p.watchEvent(event)
 	var meeting *Meeting
 	var err error
 	// The docs spell types both ways: conferencesStarted in the subscription

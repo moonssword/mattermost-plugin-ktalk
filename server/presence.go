@@ -109,21 +109,31 @@ func (p *Plugin) presentUsers(room *talk.Room) []string {
 		if info == nil || room.OnlineUsers[i].IsAnonymous {
 			continue
 		}
-		email := strings.ToLower(info.Email)
-		if email == "" && info.Key != "" {
-			email = p.emailForTalkKey(info.Key)
-		}
-		if email == "" {
-			continue
-		}
-		user, appErr := p.API.GetUserByEmail(email)
-		if appErr != nil || user.IsBot || p.talkEmail(user) != email || seen[user.Id] {
+		user := p.mattermostUser(info)
+		if user == nil || seen[user.Id] {
 			continue
 		}
 		seen[user.Id] = true
 		ids = append(ids, user.Id)
 	}
 	return ids
+}
+
+// mattermostUser finds the person behind a Talk profile, nil when the address
+// is unknown or may not be trusted.
+func (p *Plugin) mattermostUser(info *talk.User) *model.User {
+	email := strings.ToLower(info.Email)
+	if email == "" && info.Key != "" {
+		email = p.emailForTalkKey(info.Key)
+	}
+	if email == "" {
+		return nil
+	}
+	user, appErr := p.API.GetUserByEmail(email)
+	if appErr != nil || user.IsBot || p.talkEmail(user) != email {
+		return nil
+	}
+	return user
 }
 
 // emailForTalkKey looks up an address when a room lists a user without one.

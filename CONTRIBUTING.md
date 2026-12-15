@@ -32,6 +32,7 @@ server/            Go plugin
   meeting*.go      meeting model and lifecycle
   sync.go          API polling, recordings and summaries
   webhook.go       webhook registration and delivery
+  plugin_api.go    API for other plugins; room_watch.go and room_state.go behind it
   calendar.go      scheduling and invitations
   command.go       /talk and dialogs
   api.go           HTTP routes
@@ -44,7 +45,7 @@ docs/screenshots/  images used by the README
 - Code, comments and commit messages are in English. Text shown to users is in Russian; web app strings also get an English entry in `webapp/src/i18n.ts`.
 - Everything the plugin renders lives inside `.ktk-root` and takes its colours from Mattermost theme variables. No external fonts or images.
 - Icons sit on a 24-unit grid with a 2-unit stroke and plain geometric shapes.
-- The server keeps no state in memory between requests, because the plugin may run in a cluster. Mutable state goes through `updateMeeting` in the KV store.
+- The server keeps no state in memory between requests, because the plugin may run in a cluster. Mutable state goes through `updateMeeting` or `casUpdate` in the KV store.
 - Fields sent to clients are listed explicitly in `Meeting.view()`. A new field stays server-side until it is added there.
 - Every action on a meeting checks permissions on the server.
 - Tests and examples use made-up people and addresses (`example.com`, `example.test`), never real accounts.

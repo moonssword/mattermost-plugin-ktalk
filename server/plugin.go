@@ -58,6 +58,9 @@ type Plugin struct {
 
 	rosterLock sync.Mutex
 	rosters    map[string]teamRoster
+
+	watchLock  sync.Mutex
+	delivering sync.Map
 }
 
 // metrics are per-node counters served by ServeMetrics.
@@ -140,7 +143,13 @@ func (p *Plugin) OnActivate() error {
 		_ = syncJob.Close()
 		return fmt.Errorf("schedule alerts: %w", err)
 	}
-	p.jobs = []*cluster.Job{syncJob, alertJob}
+	watchJob, err := cluster.Schedule(p.API, "konturtalk_watches", cluster.MakeWaitForInterval(syncInterval), p.runWatches)
+	if err != nil {
+		_ = syncJob.Close()
+		_ = alertJob.Close()
+		return fmt.Errorf("schedule room watches: %w", err)
+	}
+	p.jobs = []*cluster.Job{syncJob, alertJob, watchJob}
 	return nil
 }
 
