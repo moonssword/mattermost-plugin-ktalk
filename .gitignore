@@ -24,3 +24,7 @@ tmp/
 .vscode/
 *.swp
 .DS_Store
+
+# Local Kontur Talk mock
+/server/cmd/talkmock/
+/GNUmakefile
